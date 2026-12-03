@@ -18,16 +18,37 @@ compact floating panel.
 
 ## Quick start
 
-1. **Build once:** `cargo build --release`
-2. **Configure the model:** put your key in `~/.config/chinchilla/.env`, or
-   open **Settings** in the app. On GNOME, install the shortcut once:
-   `./target/release/chinchilla shortcut install`
-3. **Take a screenshot** with your desktop tool and choose **Copy**
-   (GNOME: `Shift+PrintScreen`, select an area, click the copy button).
-4. **Press `Ctrl+Alt+A`** (or run `./target/release/chinchilla toggle`).
-   The clipboard image appears in the window.
-5. **Click Translate / Explain / Fix grammar**, or type a question, then press
-   **Send**.
+1. **Install Rust 1.88+** from [rustup.rs](https://rustup.rs) and install the
+   platform build tools in [Build from source](#build-from-source) and the
+   runtime libraries in [Requirements](#requirements).
+2. **Build and install the binary** from this checkout:
+
+   ```sh
+   cargo install --locked --path .
+   ```
+
+   This puts `chinchilla` in `~/.cargo/bin` (already on `PATH` if you installed
+   Rust with rustup). To use a prebuilt archive instead, see
+   [Install from a release](#install-from-a-release).
+3. **Configure the provider.** Run `chinchilla`, open **Settings**, choose the
+   provider, model and key, then press **Save**. For GitHub Copilot, use
+   **Sign in with GitHub** instead of a key. A local OpenAI-compatible server
+   needs no key. `chinchilla doctor` prints the resolved provider and paths.
+4. **Install the desktop shortcut** (Linux/GNOME only, once):
+
+   ```sh
+   chinchilla shortcut install
+   ```
+
+   On other desktops, bind `chinchilla toggle` in the keyboard settings.
+5. **Take a screenshot** with your desktop tool and choose **Copy**
+   (GNOME: `Shift+PrintScreen`, select an area, click the copy button), then
+   press **Ctrl+Alt+A**. Click **Translate**, **Explain** or **Fix grammar**,
+   or type a question and press **Send**.
+
+The app starts in the top-right corner and remembers its size. If
+`chinchilla` is not on your `PATH`, run the full path to the binary or add its
+directory to `PATH`.
 
 **Ctrl+Alt+A** toggles the panel. It stays above other windows on Windows,
 macOS, and X11; on a Wayland desktop with XWayland the Linux build switches to
@@ -73,7 +94,9 @@ selected image stays in the panel. `Ctrl+V` re-reads it on demand.
 - **macOS 11+** (Apple Silicon or Intel). No extra runtime.
 - **Windows 10+** (x64). No extra runtime.
 
-## Build and run
+## Install
+
+### Build from source
 
 Building from source needs a C toolchain (`build-essential`/Xcode command line
 tools/MSVC Build Tools). On Debian/Ubuntu also install the development headers:
@@ -88,16 +111,90 @@ On Fedora: `sudo dnf install gcc pkgconf-pkg-config libxkbcommon-devel
 libxkbcommon-x11-devel wayland-devel mesa-libGL-devel mesa-libEGL-devel`.
 On Arch: `sudo pacman -S base-devel libxkbcommon libxkbcommon-x11 wayland mesa`.
 
+On macOS, install the Xcode command line tools once with
+`xcode-select --install`. On Windows, install the **Desktop development with
+C++** workload from Visual Studio Build Tools and use the default MSVC Rust
+toolchain. Then install the binary, which works the same on every platform:
+
+```sh
+cargo install --locked --path .
+```
+
+Or build it without installing, and run it from the checkout:
+
 ```sh
 cargo build --release
 ./target/release/chinchilla
 ```
 
-For development, `cargo run` is enough. To put the binary on your `PATH`:
+### Install from a release
+
+Tagged releases are built by `.github/workflows/release.yml` and attached to the
+[Releases page](../../releases). Pick the archive that matches the target
+machine, because a binary built for one OS/CPU does not run on another:
+
+| Platform | Archive |
+| --- | --- |
+| Linux x86-64 | `chinchilla-linux-x86_64.tar.gz` |
+| macOS Apple Silicon | `chinchilla-macos-aarch64.tar.gz` |
+| macOS Intel | `chinchilla-macos-x86_64.tar.gz` |
+| Windows x64 | `chinchilla-windows-x86_64.zip` |
+
+If the Releases page does not have an archive yet, build from source with the
+steps above. A release is produced when a tag such as `v0.1.0` is pushed.
+
+Linux or macOS:
 
 ```sh
-install -m 755 target/release/chinchilla ~/.local/bin/
+tar -xzf chinchilla-linux-x86_64.tar.gz     # use the archive you downloaded
+mkdir -p ~/.local/bin
+install -m 755 chinchilla ~/.local/bin/chinchilla
+chinchilla version
 ```
+
+Windows PowerShell:
+
+```powershell
+Expand-Archive chinchilla-windows-x86_64.zip -DestinationPath .
+.\chinchilla.exe version
+```
+
+Keep the extracted folder on `PATH`, or move `chinchilla.exe` to a folder that
+already is. The release archive is not an installer; it is the binary plus this
+README and the license.
+
+The Linux archive targets Ubuntu 22.04-compatible glibc. On an older
+distribution, build from source on that machine. A downloaded macOS binary is
+unsigned; if Gatekeeper blocks it, allow it in **System Settings > Privacy &
+Security**, or remove the quarantine flag with
+`xattr -d com.apple.quarantine ./chinchilla` before installing it.
+
+### Install on another machine
+
+On Linux and macOS, copy the binary to the other machine when both use the same
+OS and CPU architecture:
+
+```sh
+scp target/release/chinchilla user@other-machine:~/chinchilla
+ssh user@other-machine \
+  'mkdir -p ~/.local/bin && install -m 755 ~/chinchilla ~/.local/bin/chinchilla'
+```
+
+Then install the runtime packages listed in [Requirements](#requirements) on
+that machine. On Windows, copy `target\release\chinchilla.exe` and add its
+folder to `PATH`. If the other machine has a different OS or CPU, rebuild there
+or download the matching release archive instead.
+
+### First run
+
+```sh
+chinchilla doctor     # paths, provider, key source, hotkey, clipboard
+chinchilla            # open the panel
+```
+
+On GNOME, install the desktop shortcut once with `chinchilla shortcut install`.
+After that, take a screenshot, choose **Copy** in the screenshot tool, and
+press **Ctrl+Alt+A**.
 
 The first launch with no configuration shows a setup hint. Open **Settings** to
 choose a provider, or set the environment variables below. A local
