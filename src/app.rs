@@ -3463,7 +3463,13 @@ fn focus_process(window: u32, repeat: u32) {
                 command.env(key, value);
             }
         }
-        let _ = command.spawn();
+        if let Ok(mut child) = command.spawn() {
+            // The helper is short lived. Reap it off the UI thread so repeated
+            // focus attempts cannot accumulate `<defunct>` children.
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+        }
     }
 }
 
