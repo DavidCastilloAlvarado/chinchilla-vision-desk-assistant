@@ -1,0 +1,45 @@
+[package]
+name = "chinchilla"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Clipboard-first screenshot chat with a vision model"
+license = "MIT"
+readme = "README.md"
+keywords = ["screenshot", "clipboard", "vision", "llm", "egui"]
+categories = ["gui", "command-line-utilities"]
+default-run = "chinchilla"
+
+[dependencies]
+arboard = { version = "3.7", features = ["wayland-data-control"] }
+base64 = "0.22"
+directories = "6"
+eframe = { version = "0.33", default-features = false, features = [
+  "default_fonts",
+  "glow",
+  "wayland",
+  "x11",
+] }
+global-hotkey = "0.7"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+reqwest = { version = "0.12", default-features = false, features = [
+  "blocking",
+  "json",
+  "rustls-tls",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"
+
+[features]
+default = []
+# Development helper: `EFRAME_SCREENSHOT_TO=/tmp/ui.png cargo run --features screenshot`
+screenshot = ["eframe/__screenshot"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

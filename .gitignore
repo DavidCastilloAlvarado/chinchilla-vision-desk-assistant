@@ -1,16 +1,18 @@
-.env
+# Rust build output
+/target/
 
-.venv/
+# Local secrets and logs
+.env
+.env.local
+*.log
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/
+
+# Legacy Python caches, kept out even though the Python app is gone
 __pycache__/
 *.pyc
-*.egg-info/
 .pytest_cache/
-build/
-dist/
-
-# uv sometimes writes one; the documented install uses "uv pip install -e ."
-uv.lock
-
-# internal audit notes: never committed (kept outside the repository)
-docs/VERIFY.md
-docs/audit/
+.venv/
