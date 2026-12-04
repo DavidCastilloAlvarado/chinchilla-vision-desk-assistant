@@ -18,37 +18,37 @@ compact floating panel.
 
 ## Quick start
 
-1. **Install Rust 1.88+** from [rustup.rs](https://rustup.rs) and install the
-   platform build tools in [Build from source](#build-from-source) and the
-   runtime libraries in [Requirements](#requirements).
-2. **Build and install the binary** from this checkout:
+1. **Install the program.** Pick one:
+   - [Install a prebuilt release](#install-a-prebuilt-release) if an archive
+     exists for your OS and CPU. No Rust toolchain is needed.
+   - [Build from source](#build-from-source) if there is no archive for your
+     platform.
+
+   Then check that the command is on your `PATH`:
 
    ```sh
-   cargo install --locked --path .
+   chinchilla version
    ```
 
-   This puts `chinchilla` in `~/.cargo/bin` (already on `PATH` if you installed
-   Rust with rustup). To use a prebuilt archive instead, see
-   [Install from a release](#install-from-a-release).
-3. **Configure the provider.** Run `chinchilla`, open **Settings**, choose the
+   If that says `command not found`, see
+   [Make `chinchilla` available on your PATH](#make-chinchilla-available-on-your-path).
+2. **Configure the provider.** Run `chinchilla`, open **Settings**, choose the
    provider, model and key, then press **Save**. For GitHub Copilot, use
    **Sign in with GitHub** instead of a key. A local OpenAI-compatible server
    needs no key. `chinchilla doctor` prints the resolved provider and paths.
-4. **Install the desktop shortcut** (Linux/GNOME only, once):
+3. **Install the desktop shortcut** (Linux/GNOME only, once):
 
    ```sh
    chinchilla shortcut install
    ```
 
    On other desktops, bind `chinchilla toggle` in the keyboard settings.
-5. **Take a screenshot** with your desktop tool and choose **Copy**
+4. **Take a screenshot** with your desktop tool and choose **Copy**
    (GNOME: `Shift+PrintScreen`, select an area, click the copy button), then
    press **Ctrl+Alt+A**. Click **Translate**, **Explain** or **Fix grammar**,
    or type a question and press **Send**.
 
-The app starts in the top-right corner and remembers its size. If
-`chinchilla` is not on your `PATH`, run the full path to the binary or add its
-directory to `PATH`.
+The app starts in the top-right corner and remembers its size.
 
 **Ctrl+Alt+A** toggles the panel. It stays above other windows on Windows,
 macOS, and X11; on a Wayland desktop with XWayland the Linux build switches to
@@ -78,7 +78,8 @@ selected image stays in the panel. `Ctrl+V` re-reads it on demand.
 
 ## Requirements
 
-- Rust **1.88+** (edition 2021).
+- **Prebuilt release:** no Rust toolchain is needed.
+- **Build from source:** Rust **1.88+** (edition 2021).
 - **Linux**: Wayland or X11. A working OpenGL/EGL driver and `libxkbcommon`.
   For an X11 session, or a non-x86-64 build, `libxkbcommon-x11` is also needed.
   The Linux x86-64 binary embeds the two keymap libraries used when it switches
@@ -96,7 +97,19 @@ selected image stays in the panel. `Ctrl+V` re-reads it on demand.
 
 ## Install
 
+There are two ways to install Chinchilla. Use a prebuilt archive when one is
+available for your OS and CPU; otherwise build from source. Installing means
+putting the `chinchilla` binary in a directory on your `PATH`, not just
+downloading or building it.
+
 ### Build from source
+
+Get the source first:
+
+```sh
+git clone https://github.com/DavidCastilloAlvarado/chinchilla-vision-desk-assistant.git
+cd chinchilla-vision-desk-assistant
+```
 
 Building from source needs a C toolchain (`build-essential`/Xcode command line
 tools/MSVC Build Tools). On Debian/Ubuntu also install the development headers:
@@ -118,7 +131,13 @@ toolchain. Then install the binary, which works the same on every platform:
 
 ```sh
 cargo install --locked --path .
+chinchilla version
 ```
+
+`cargo install` copies the binary to `~/.cargo/bin` (usually already on `PATH`
+when Rust was installed with rustup). `cargo build` only writes
+`target/release/chinchilla`; it does **not** install the command.
+To replace an earlier `cargo install`, add `--force`.
 
 Or build it without installing, and run it from the checkout:
 
@@ -127,11 +146,12 @@ cargo build --release
 ./target/release/chinchilla
 ```
 
-### Install from a release
+### Install a prebuilt release
 
 Tagged releases are built by `.github/workflows/release.yml` and attached to the
-[Releases page](../../releases). Pick the archive that matches the target
-machine, because a binary built for one OS/CPU does not run on another:
+[Releases page](https://github.com/DavidCastilloAlvarado/chinchilla-vision-desk-assistant/releases).
+Pick the archive that matches the target machine, because a binary built for one
+OS/CPU does not run on another:
 
 | Platform | Archive |
 | --- | --- |
@@ -147,20 +167,29 @@ Linux or macOS:
 
 ```sh
 tar -xzf chinchilla-linux-x86_64.tar.gz     # use the archive you downloaded
-mkdir -p ~/.local/bin
-install -m 755 chinchilla ~/.local/bin/chinchilla
+mkdir -p "$HOME/.local/bin"
+install -m 755 chinchilla "$HOME/.local/bin/chinchilla"
+export PATH="$HOME/.local/bin:$PATH"        # add this to ~/.profile to persist
 chinchilla version
 ```
+
+On Linux, install the runtime packages from [Requirements](#requirements)
+before running it.
 
 Windows PowerShell:
 
 ```powershell
 Expand-Archive chinchilla-windows-x86_64.zip -DestinationPath .
-.\chinchilla.exe version
+$dest = "$env:LOCALAPPDATA\chinchilla"
+New-Item -ItemType Directory -Force $dest | Out-Null
+Move-Item .\chinchilla.exe $dest -Force
+$env:Path = "$dest;$env:Path"
+chinchilla version
 ```
 
-Keep the extracted folder on `PATH`, or move `chinchilla.exe` to a folder that
-already is. The release archive is not an installer; it is the binary plus this
+To keep `chinchilla` available in new terminals, add
+`%LOCALAPPDATA%\chinchilla` to your user `Path` in the Windows environment
+variables. The release archive is not an installer; it is the binary plus this
 README and the license.
 
 The Linux archive targets Ubuntu 22.04-compatible glibc. On an older
@@ -169,21 +198,37 @@ unsigned; if Gatekeeper blocks it, allow it in **System Settings > Privacy &
 Security**, or remove the quarantine flag with
 `xattr -d com.apple.quarantine ./chinchilla` before installing it.
 
-### Install on another machine
+### Make `chinchilla` available on your PATH
 
-On Linux and macOS, copy the binary to the other machine when both use the same
-OS and CPU architecture:
+The app only responds to `chinchilla` when its directory is on `PATH`. Check:
 
 ```sh
-scp target/release/chinchilla user@other-machine:~/chinchilla
-ssh user@other-machine \
-  'mkdir -p ~/.local/bin && install -m 755 ~/chinchilla ~/.local/bin/chinchilla'
+command -v chinchilla
+chinchilla version
 ```
 
-Then install the runtime packages listed in [Requirements](#requirements) on
-that machine. On Windows, copy `target\release\chinchilla.exe` and add its
-folder to `PATH`. If the other machine has a different OS or CPU, rebuild there
-or download the matching release archive instead.
+If `command -v` prints nothing, the install directory is missing or not on
+`PATH`. Add the one you used:
+
+```sh
+# if you installed with cargo install
+export PATH="$HOME/.cargo/bin:$PATH"
+
+# if you installed a release archive
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Put the matching line in `~/.profile` (or `~/.zshrc` for zsh), then open a new
+terminal. On Windows, add the folder containing `chinchilla.exe` under
+**Settings > System > About > Advanced system settings > Environment
+Variables**, then open a new PowerShell.
+
+Running the binary from the checkout with `./target/release/chinchilla` works
+without installing, but that path is only valid inside this checkout and is not
+the `chinchilla` command.
+
+The commands under [Command line](#command-line) are alternative forms; run one
+at a time. They all need the binary on `PATH`.
 
 ### First run
 
@@ -412,6 +457,9 @@ chinchilla shortcut install | status | remove
 chinchilla version
 ```
 
+Run one form at a time. In the Copilot line, `|` means "one of these
+subcommands", not a shell pipe.
+
 `doctor` is the first thing to run when something does not work. It prints the
 resolved paths, provider, model, key source, hotkey status, and whether the
 clipboard currently holds an image.
@@ -441,6 +489,12 @@ in the header to reopen or delete saved sessions. Delete the data directory to
 remove everything.
 
 ## Troubleshooting
+
+**`chinchilla: command not found`**
+The binary is not installed in a directory on your `PATH`. See
+[Make `chinchilla` available on your PATH](#make-chinchilla-available-on-your-path).
+`cargo build` is not an install; either run `cargo install --locked --path .`
+or use the full path `./target/release/chinchilla`.
 
 **`Library libxkbcommon-x11.so could not be loaded` (X11)**
 Install the X11 variant of libxkbcommon (`libxkbcommon-x11-0` on Debian/Ubuntu,
