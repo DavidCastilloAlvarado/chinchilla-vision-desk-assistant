@@ -21,7 +21,7 @@ function resolveVersion(explicit) {
     process.env.CHINCHILLA_VERSION ||
     (pkg.chinchilla && pkg.chinchilla.version) ||
     pkg.version ||
-    '0.1.1';
+    '0.1.2';
   return normalizeVersion(value);
 }
 
