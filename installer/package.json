@@ -1,6 +1,6 @@
 {
   "name": "chinchilla-vision",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Install and launch Chinchilla, a clipboard-first screenshot chat for a vision model.",
   "license": "MIT",
   "repository": {
@@ -40,6 +40,6 @@
   },
   "chinchilla": {
     "repo": "DavidCastilloAlvarado/chinchilla-vision-desk-assistant",
-    "version": "0.1.2"
+    "version": "0.1.3"
   }
 }

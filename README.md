@@ -277,8 +277,8 @@ OS/CPU does not run on another:
 
 If the Releases page does not have an archive yet, build from source with the
 steps above. A release is produced from **Actions > release > Run workflow**
-with `version: v0.1.2` (or
-`gh workflow run release.yml -f version=v0.1.2`). The workflow creates the tag
+with `version: v0.1.3` (or
+`gh workflow run release.yml -f version=v0.1.3`). The workflow creates the tag
 and also publishes the npm installer for a new package version. It attaches a
 `SHA256SUMS` file; to verify a download:
 

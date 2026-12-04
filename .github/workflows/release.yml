@@ -2,7 +2,7 @@ name: release
 
 # Manual release, same flow as chinchilla-llm-router:
 #   Actions -> release -> Run workflow, or
-#   gh workflow run release.yml -f version=v0.1.2
+#   gh workflow run release.yml -f version=v0.1.3
 #
 # The workflow validates the version and package metadata, builds every target,
 # creates the GitHub Release and tag, then publishes the npm installer. The tag
