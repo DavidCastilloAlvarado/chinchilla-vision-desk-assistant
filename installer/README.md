@@ -10,6 +10,8 @@ verifies its SHA-256 checksum when the release publishes `SHA256SUMS`, installs
 it under `~/.chinchilla/`, and launches the desktop window. Node is only used
 to install and launch the standalone Rust binary.
 
+![Chinchilla's panel with a screenshot, three actions, and a translated answer](https://raw.githubusercontent.com/DavidCastilloAlvarado/chinchilla-vision-desk-assistant/main/docs/screenshots/panel.png)
+
 ## Quick start
 
 ```sh
@@ -34,6 +36,20 @@ On Linux/GNOME, install the global shortcut once:
 ```sh
 npx chinchilla-vision shortcut install
 ```
+
+## What it looks like
+
+Actions are editable prompts. The translated answer stays in the same small
+panel, and the follow-up box keeps the conversation going without sending you
+back to another window.
+
+![Settings: three editable actions with their prompts](https://raw.githubusercontent.com/DavidCastilloAlvarado/chinchilla-vision-desk-assistant/main/docs/screenshots/settings-actions.png)
+
+Choose OpenAI, Anthropic, OpenRouter, GitHub Copilot, or a custom
+OpenAI-compatible endpoint. The custom endpoint reads `LLM_BASE_URL`,
+`LLM_MODEL`, and `LLM_API_KEY` from `.env` or the environment.
+
+![Settings: provider selection and custom endpoint](https://raw.githubusercontent.com/DavidCastilloAlvarado/chinchilla-vision-desk-assistant/main/docs/screenshots/settings-providers.png)
 
 ## Commands
 
