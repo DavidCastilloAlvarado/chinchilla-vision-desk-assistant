@@ -1132,9 +1132,9 @@ fn friendly_network_error(error: &reqwest::Error) -> String {
         return "The provider timed out. Try again.".into();
     }
     if error.is_connect() {
-        return format!("Cannot reach the provider: {error}");
+        return format!("Cannot reach the provider: {}", error_detail(error));
     }
-    format!("The request failed: {error}")
+    format!("The request failed: {}", error_detail(error))
 }
 
 /// Build an HTTP client once per call site and reuse it: loading the OS
@@ -1155,6 +1155,22 @@ pub(crate) fn shared_client(
         .build()
         .map_err(|error| format!("Cannot start the HTTP client: {error}"))?;
     Ok(cell.get_or_init(|| client).clone())
+}
+
+/// Append an error's underlying causes. reqwest's own message ("error sending
+/// request …") hides the useful part, such as a TLS certificate rejection.
+pub(crate) fn error_detail(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let cause_text = cause.to_string();
+        if !cause_text.is_empty() && !text.contains(&cause_text) {
+            text.push_str(": ");
+            text.push_str(&cause_text);
+        }
+        source = cause.source();
+    }
+    text
 }
 
 fn truncate(text: &str, limit: usize) -> String {
@@ -1573,5 +1589,30 @@ mod tests {
         assert_eq!(text, "Checking");
         assert_eq!(calls[0].arguments["query"], "peru");
         assert_eq!(usage.input_tokens, 3);
+    }
+
+    #[test]
+    fn error_detail_includes_underlying_causes() {
+        let tls = std::io::Error::other("invalid peer certificate: UnknownIssuer");
+        let outer = std::io::Error::other(Wrapped(tls));
+        assert_eq!(
+            error_detail(&Wrapped(outer)),
+            "error sending request: invalid peer certificate: UnknownIssuer"
+        );
+    }
+
+    #[derive(Debug)]
+    struct Wrapped(std::io::Error);
+
+    impl std::fmt::Display for Wrapped {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("error sending request")
+        }
+    }
+
+    impl std::error::Error for Wrapped {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
     }
 }

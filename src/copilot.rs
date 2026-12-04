@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use crate::llm::shared_client;
+use crate::llm::{error_detail, shared_client};
 
 const CLIENT_ID: &str = "Iv1.b507a08c87ecfe98";
 const USER_AGENT: &str = "GitHubCopilotChat/0.35.0";
@@ -102,7 +102,7 @@ pub fn start_device_flow() -> Result<DeviceCode, String> {
         .header("User-Agent", USER_AGENT)
         .json(&json!({"client_id": CLIENT_ID, "scope": "read:user"}))
         .send()
-        .map_err(|error| format!("Cannot reach GitHub: {error}"))?;
+        .map_err(|error| format!("Cannot reach GitHub: {}", error_detail(&error)))?;
     let status = response.status();
     let text = response
         .text()
@@ -156,7 +156,7 @@ pub fn wait_for_login(code: &DeviceCode) -> Result<Login, String> {
                 "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
             }))
             .send()
-            .map_err(|error| format!("Cannot reach GitHub: {error}"))?;
+            .map_err(|error| format!("Cannot reach GitHub: {}", error_detail(&error)))?;
         let status = response.status();
         let text = response
             .text()
@@ -251,7 +251,7 @@ pub fn list_models(session: &CopilotToken) -> Result<Vec<CopilotModel>, String> 
         .header("Openai-Intent", "conversation-edits")
         .header("X-Initiator", "user")
         .send()
-        .map_err(|error| format!("Cannot reach GitHub Copilot: {error}"))?;
+        .map_err(|error| format!("Cannot reach GitHub Copilot: {}", error_detail(&error)))?;
     let status = response.status();
     let text = response
         .text()
@@ -368,7 +368,7 @@ fn exchange(github: &str) -> Result<CopilotToken, String> {
         .header("Copilot-Integration-Id", "vscode-chat")
         .bearer_auth(github)
         .send()
-        .map_err(|error| format!("Cannot reach GitHub Copilot: {error}"))?;
+        .map_err(|error| format!("Cannot reach GitHub Copilot: {}", error_detail(&error)))?;
     let status = response.status();
     let text = response
         .text()
