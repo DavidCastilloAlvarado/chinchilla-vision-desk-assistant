@@ -645,6 +645,13 @@ Chinchilla reads the clipboard through the `wlr-data-control` protocol. GNOME,
 KDE, and wlroots compositors support it; a few minimal compositors do not. Try
 the X11 session, or copy the image with `wl-copy --type image/png < shot.png`.
 
+**“Cannot reach GitHub” or certificate errors behind a corporate proxy**
+Networks that inspect TLS re-sign traffic with their own root certificate.
+Chinchilla trusts the operating system's certificate store (macOS Keychain,
+Windows certificate store, `/etc/ssl/certs` on Linux) in addition to its bundled
+roots, so install the organization's root CA in the system store. An
+`UnknownIssuer` error means that root is missing there.
+
 **401, 403, or “model not found”**
 Run `chinchilla doctor`, then check the provider, model, base URL, and key in
 **Settings**. For OpenAI-compatible servers the base URL usually ends in `/v1`.
