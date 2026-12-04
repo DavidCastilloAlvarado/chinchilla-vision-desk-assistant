@@ -19,12 +19,20 @@ compact floating panel.
 ## Quick start
 
 1. **Install the program.** Pick one:
+   - Use the npx installer, once the npm package is published:
+     `npx chinchilla-vision`. It downloads the matching prebuilt binary and
+     launches it. See [Run with npx](#run-with-npx).
    - [Install a prebuilt release](#install-a-prebuilt-release) if an archive
      exists for your OS and CPU. No Rust toolchain is needed.
    - [Build from source](#build-from-source) if there is no archive for your
      platform.
 
-   Then check that the command is on your `PATH`:
+   In a source checkout, `./scripts/install.sh` (Linux/macOS) or
+   `.\scripts\install.ps1` (Windows) performs the build-and-install step for
+   you.
+
+   Then check that the command is on your `PATH` (or use
+   `npx chinchilla-vision version`):
 
    ```sh
    chinchilla version
@@ -32,17 +40,19 @@ compact floating panel.
 
    If that says `command not found`, see
    [Make `chinchilla` available on your PATH](#make-chinchilla-available-on-your-path).
-2. **Configure the provider.** Run `chinchilla`, open **Settings**, choose the
-   provider, model and key, then press **Save**. For GitHub Copilot, use
-   **Sign in with GitHub** instead of a key. A local OpenAI-compatible server
-   needs no key. `chinchilla doctor` prints the resolved provider and paths.
+2. **Configure the provider.** Run `chinchilla` (or
+   `npx chinchilla-vision run`), open **Settings**, choose the provider, model
+   and key, then press **Save**. For GitHub Copilot, use **Sign in with
+   GitHub** instead of a key. A local OpenAI-compatible server needs no key.
+   `chinchilla doctor` prints the resolved provider and paths.
 3. **Install the desktop shortcut** (Linux/GNOME only, once):
 
    ```sh
    chinchilla shortcut install
    ```
 
-   On other desktops, bind `chinchilla toggle` in the keyboard settings.
+   With the npx installer, use `npx chinchilla-vision shortcut install`. On
+   other desktops, bind `chinchilla toggle` in the keyboard settings.
 4. **Take a screenshot** with your desktop tool and choose **Copy**
    (GNOME: `Shift+PrintScreen`, select an area, click the copy button), then
    press **Ctrl+Alt+A**. Click **Translate**, **Explain** or **Fix grammar**,
@@ -97,10 +107,116 @@ selected image stays in the panel. `Ctrl+V` re-reads it on demand.
 
 ## Install
 
-There are two ways to install Chinchilla. Use a prebuilt archive when one is
-available for your OS and CPU; otherwise build from source. Installing means
-putting the `chinchilla` binary in a directory on your `PATH`, not just
-downloading or building it.
+There are three ways to install Chinchilla: the npx installer, a prebuilt
+archive, or a source build. Use a prebuilt archive when one is available for
+your OS and CPU; otherwise build from source. Installing means putting the
+`chinchilla` binary in a directory on your `PATH`, not just downloading or
+building it.
+
+### Run with npx
+
+The repository contains a zero-dependency Node.js installer in
+[`installer/`](installer/README.md). It downloads the release archive for the
+current platform, verifies the SHA-256 checksum when the release provides
+`SHA256SUMS`, installs the binary under `~/.chinchilla`, and launches the
+desktop app. Node.js 18 or newer is required; the app itself is still the Rust
+binary.
+
+The npm package name is `chinchilla-vision` because the plain `chinchilla` name
+is already taken on npm. The package is published with the manual
+`.github/workflows/publish-npm.yml` workflow; until that workflow has run for a
+release, the `npx` command is not available from the public registry. The local
+package can still be packed and tested from a checkout.
+
+Once published:
+
+```sh
+npx chinchilla-vision                  # install + launch
+npx chinchilla-vision install          # download the binary only
+npx chinchilla-vision run              # launch the installed app
+npx chinchilla-vision toggle           # show/focus the window (Linux/macOS)
+npx chinchilla-vision doctor           # configuration and clipboard check
+npx chinchilla-vision shortcut install # GNOME: Ctrl+Alt+A
+```
+
+The installer stores its binary in `~/.chinchilla/bin`. It does not modify
+shell startup files; use the printed path, or run `npx chinchilla-vision ...`
+each time. `npx chinchilla-vision uninstall` removes only `~/.chinchilla` and
+keeps settings and chats.
+
+### Install and uninstall scripts
+
+Inside a source checkout:
+
+| System | Install | Uninstall |
+| --- | --- | --- |
+| Ubuntu / other Linux / macOS | `./scripts/install.sh` | `./scripts/uninstall.sh` |
+| Windows | `.\scripts\install.ps1` | `.\scripts\uninstall.ps1` |
+
+The Unix script detects Ubuntu/Debian, Fedora, Arch, other Linux distributions,
+and macOS, and prints the matching build packages if `pkg-config` is missing. It
+rejects a Windows shell and says to use `install.ps1` instead. The PowerShell
+scripts check that they are running on Windows. For a normal Windows install,
+use PowerShell rather than Git Bash or WSL.
+
+On Linux or macOS:
+
+```sh
+./scripts/install.sh
+./scripts/uninstall.sh
+```
+
+On Windows, from PowerShell:
+
+```powershell
+.\scripts\install.ps1
+.\scripts\uninstall.ps1
+```
+
+If PowerShell blocks local scripts, run the same scripts with a one-process
+execution-policy bypass:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1
+```
+
+Both installers check for Rust, build with
+`cargo install --locked --path . --force`, verify the installed binary, and
+report the `PATH` line to add if the install directory is missing. They do not
+create the GNOME keyboard shortcut automatically; on GNOME, run:
+
+```sh
+chinchilla shortcut install
+```
+
+The uninstallers stop the app, remove the desktop integration (GNOME shortcut
+and start-at-login entry on Unix), and remove the installed `chinchilla`
+command. Settings, saved chats, and provider credentials are kept by default.
+To delete them as well:
+
+```sh
+./scripts/uninstall.sh --purge
+```
+
+```powershell
+.\scripts\uninstall.ps1 -Purge
+```
+
+Use `--dry-run` first to see exactly what the uninstaller would remove:
+
+```sh
+./scripts/uninstall.sh --dry-run
+./scripts/uninstall.sh --purge --dry-run
+```
+
+```powershell
+.\scripts\uninstall.ps1 -DryRun
+.\scripts\uninstall.ps1 -Purge -DryRun
+```
+
+The scripts are for a source checkout. A prebuilt release has no `Cargo.toml`
+to build from; use the archive commands below instead.
 
 ### Build from source
 
@@ -161,7 +277,14 @@ OS/CPU does not run on another:
 | Windows x64 | `chinchilla-windows-x86_64.zip` |
 
 If the Releases page does not have an archive yet, build from source with the
-steps above. A release is produced when a tag such as `v0.1.0` is pushed.
+steps above. A release is produced when a tag such as `v0.1.0` is pushed, or
+manually from **Actions > release > Run workflow** with `version: v0.1.0`.
+The workflow also attaches a `SHA256SUMS` file. To verify a download:
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing   # Linux
+shasum -a 256 -c SHA256SUMS                # macOS
+```
 
 Linux or macOS:
 
@@ -547,6 +670,7 @@ cargo fmt
 cargo clippy --all-targets
 cargo test
 cargo build --release
+npm test --prefix installer
 ```
 
 The code is deliberately split by responsibility:

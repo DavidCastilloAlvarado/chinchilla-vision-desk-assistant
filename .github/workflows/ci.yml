@@ -31,3 +31,22 @@ jobs:
 
       - name: Tests
         run: cargo test --locked
+
+  installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test npx installer
+        run: npm test --prefix installer
+
+      - name: Check release version sources
+        run: BIN_VERSION="$(node -p "require('./installer/package.json').chinchilla.version")" node installer/scripts/check-version.js
+
+      - name: Check npm package contents
+        working-directory: installer
+        run: npm pack --dry-run

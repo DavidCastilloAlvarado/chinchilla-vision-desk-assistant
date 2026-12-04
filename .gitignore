@@ -1,6 +1,10 @@
 # Rust build output
 /target/
 
+# npm installer packaging output
+/installer/*.tgz
+/installer/node_modules/
+
 # Local secrets and logs
 .env
 .env.local

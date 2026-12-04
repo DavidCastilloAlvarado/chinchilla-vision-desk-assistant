@@ -1,0 +1,45 @@
+{
+  "name": "chinchilla-vision",
+  "version": "0.1.0",
+  "description": "Install and launch Chinchilla, a clipboard-first screenshot chat for a vision model.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DavidCastilloAlvarado/chinchilla-vision-desk-assistant.git"
+  },
+  "homepage": "https://github.com/DavidCastilloAlvarado/chinchilla-vision-desk-assistant",
+  "bugs": {
+    "url": "https://github.com/DavidCastilloAlvarado/chinchilla-vision-desk-assistant/issues"
+  },
+  "keywords": [
+    "chinchilla",
+    "screenshot",
+    "vision",
+    "translation",
+    "clipboard",
+    "installer",
+    "desktop"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "chinchilla-vision": "bin/chinchilla.js",
+    "chinchilla": "bin/chinchilla.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/installer.test.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "chinchilla": {
+    "repo": "DavidCastilloAlvarado/chinchilla-vision-desk-assistant",
+    "version": "0.1.0"
+  }
+}

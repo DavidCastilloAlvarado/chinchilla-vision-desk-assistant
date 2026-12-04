@@ -5,6 +5,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, for example v0.1.0. Leave empty to build artifacts only."
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -32,8 +37,25 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       ARTIFACT: ${{ matrix.artifact }}
+      RELEASE_VERSION: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.version }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate release version
+        if: ${{ env.RELEASE_VERSION != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must look like vX.Y.Z, got: $RELEASE_VERSION"
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && \
+             git ls-remote --tags origin "refs/tags/${RELEASE_VERSION}" | grep -q .; then
+            echo "::error::tag ${RELEASE_VERSION} already exists"
+            exit 1
+          fi
+          BIN_VERSION="${RELEASE_VERSION#v}" node installer/scripts/check-version.js
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
@@ -53,6 +75,19 @@ jobs:
 
       - name: Build
         run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Smoke test (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          "target/${TARGET}/release/chinchilla" version
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "target/$env:TARGET/release/chinchilla.exe" version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package (Unix)
         if: runner.os != 'Windows'
@@ -78,17 +113,34 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    name: Publish GitHub release
+    if: ${{ github.event_name == 'push' || github.event.inputs.version != '' }}
     needs: build
     runs-on: ubuntu-latest
+    env:
+      RELEASE_VERSION: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.version }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum ./*.tar.gz ./*.zip | sed 's#  \./#  #' > SHA256SUMS
+          else
+            shasum -a 256 ./*.tar.gz ./*.zip | sed 's#  \./#  #' > SHA256SUMS
+          fi
+          cat SHA256SUMS
+
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Chinchilla ${{ env.RELEASE_VERSION }}
           files: dist/*
           generate_release_notes: true
