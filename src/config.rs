@@ -35,6 +35,14 @@ pub struct ProviderConfig {
     pub api_key: String,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ActionConfig {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub prompt: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Config {
     #[serde(default = "default_active")]
@@ -65,6 +73,11 @@ pub struct Config {
     pub system_prompt: String,
     #[serde(default = "default_reasoning_effort")]
     pub reasoning_effort: String,
+    /// User-edited titles and prompts for the three quick actions, keyed by a
+    /// stable id (`translate`, `explain`, `fix_grammar`) so renaming an action
+    /// does not break the default-action setting.
+    #[serde(default)]
+    pub actions: BTreeMap<String, ActionConfig>,
     /// GitHub OAuth token used by the Copilot provider. It is exchanged for a
     /// short-lived Copilot API token at request time.
     #[serde(default)]
@@ -93,7 +106,7 @@ fn default_save_sessions() -> bool {
     true
 }
 fn default_action() -> String {
-    "Translate".into()
+    "translate".into()
 }
 fn default_panel_width() -> u32 {
     DEFAULT_PANEL_WIDTH
@@ -180,6 +193,7 @@ impl Config {
             reasoning_effort: env_value("CHINCHILLA_REASONING_EFFORT")
                 .filter(|value| REASONING_EFFORTS.contains(&value.as_str()))
                 .unwrap_or_else(|| DEFAULT_REASONING_EFFORT.into()),
+            actions: BTreeMap::new(),
             copilot_github_token: String::new(),
             copilot_login: String::new(),
         }
@@ -209,7 +223,7 @@ impl Config {
     }
 
     /// Fill in providers missing from an older or hand-edited file.
-    fn normalize(&mut self) {
+    pub fn normalize(&mut self) {
         let defaults = Self::from_env();
         for id in PROVIDER_IDS {
             let default = defaults.providers.get(id).cloned().unwrap_or_default();
@@ -238,6 +252,64 @@ impl Config {
         if !REASONING_EFFORTS.contains(&self.reasoning_effort.as_str()) {
             self.reasoning_effort = DEFAULT_REASONING_EFFORT.into();
         }
+        for action in crate::prompts::ACTIONS {
+            let entry = self.actions.entry(action.id.to_string()).or_default();
+            let title = entry
+                .title
+                .replace(['\n', '\r'], " ")
+                .trim()
+                .chars()
+                .take(18)
+                .collect::<String>();
+            entry.title = if title.is_empty() {
+                action.title.into()
+            } else {
+                title
+            };
+            if entry.prompt.trim().is_empty() {
+                entry.prompt = action.prompt.into();
+            } else {
+                entry.prompt = entry.prompt.trim().to_string();
+            }
+        }
+        if let Some(action) = crate::prompts::ACTIONS.iter().find(|action| {
+            action.id == self.default_action
+                || action
+                    .title
+                    .eq_ignore_ascii_case(self.default_action.trim())
+        }) {
+            self.default_action = action.id.into();
+        }
+        if !crate::prompts::ACTIONS
+            .iter()
+            .any(|action| action.id == self.default_action)
+        {
+            self.default_action = crate::prompts::ACTIONS[0].id.into();
+        }
+    }
+
+    /// The title shown on the action buttons, with the user's override applied.
+    pub fn action_title(&self, index: usize) -> &str {
+        let Some(action) = crate::prompts::ACTIONS.get(index) else {
+            return "";
+        };
+        self.actions
+            .get(action.id)
+            .map(|entry| entry.title.trim())
+            .filter(|title| !title.is_empty())
+            .unwrap_or(action.title)
+    }
+
+    /// The prompt sent for an action, with the user's override applied.
+    pub fn action_prompt(&self, index: usize) -> &str {
+        let Some(action) = crate::prompts::ACTIONS.get(index) else {
+            return "";
+        };
+        self.actions
+            .get(action.id)
+            .map(|entry| entry.prompt.as_str())
+            .filter(|prompt| !prompt.trim().is_empty())
+            .unwrap_or(action.prompt)
     }
 
     pub fn save(&self) -> Result<PathBuf, String> {
@@ -610,5 +682,26 @@ mod tests {
         assert!(config.ready());
         assert!(config.problem().is_none());
         assert!(!is_local_endpoint("https://example.com/v1"));
+    }
+
+    #[test]
+    fn action_overrides_use_stable_ids_and_guarded_titles() {
+        let mut config = Config::from_env();
+        config.default_action = "Translate".into();
+        config.normalize();
+        assert_eq!(config.default_action, "translate");
+
+        {
+            let entry = config.actions.get_mut("translate").unwrap();
+            entry.title = "  Traducir\nnow  ".into();
+            entry.prompt = "  Translate to {language}.  ".into();
+        }
+        config.normalize();
+        assert_eq!(config.action_title(0), "Traducir now");
+        assert_eq!(config.action_prompt(0), "Translate to {language}.");
+
+        config.actions.get_mut("translate").unwrap().title = "x".repeat(30);
+        config.normalize();
+        assert_eq!(config.action_title(0).chars().count(), 18);
     }
 }

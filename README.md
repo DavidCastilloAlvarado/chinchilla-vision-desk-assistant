@@ -327,8 +327,10 @@ built-in prompt; the built-in identity and screenshot rules stay in the binary
 and the field only adds to them. Reasoning effort offers `Default`, `Low`,
 `Medium`, `High` and `Xhigh`; it is sent as `reasoning_effort` to OpenAI-compatible
 providers and as an instruction to Anthropic. If a Copilot model refuses the
-requested effort, the reply is retried once without it. **Actions** documents the three
-built-in quick actions. **Providers**
+requested effort, the reply is retried once without it. **Actions** lets you
+edit the title and prompt of each quick action; titles are limited to 18
+characters, and **Reset to default** restores one action or all three.
+**Providers**
 uses the wide 700 px layout for the five provider cards, the active endpoint, and
 whether it is ready; Copilot gets a device sign-in block instead of a key field.
 When Copilot is signed in, its MODEL row becomes a list of the chat models the

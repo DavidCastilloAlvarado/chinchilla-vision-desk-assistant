@@ -494,20 +494,24 @@ impl App {
             if self.pending.is_none() {
                 return;
             }
-            let action = prompts::ACTIONS
+            let index = prompts::ACTIONS
                 .iter()
-                .find(|action| action.title == self.config.default_action)
-                .unwrap_or(&prompts::ACTIONS[0]);
-            self.send_action(action);
+                .position(|action| action.id == self.config.default_action)
+                .unwrap_or(0);
+            self.send_action(index);
             return;
         }
         self.send_message(text, None);
     }
 
-    fn send_action(&mut self, action: &prompts::Action) {
-        let prompt =
-            prompts::render_prompt(action.prompt, &self.config.language, &self.config.level);
-        self.send_message(prompt, Some(action.title.to_string()));
+    fn send_action(&mut self, index: usize) {
+        let title = self.config.action_title(index).to_string();
+        let prompt = prompts::render_prompt(
+            self.config.action_prompt(index),
+            &self.config.language,
+            &self.config.level,
+        );
+        self.send_message(prompt, Some(title));
     }
 
     fn send_message(&mut self, text: String, display: Option<String>) {
@@ -961,7 +965,8 @@ impl App {
         self.history = session::list();
     }
 
-    fn save_config(&mut self, draft: Config) {
+    fn save_config(&mut self, mut draft: Config) {
+        draft.normalize();
         if let Err(error) = platform::set_autostart(draft.start_at_login) {
             self.toast(error, true);
             self.settings_draft = Some(draft);
@@ -1407,7 +1412,7 @@ impl App {
 
     fn actions(&mut self, ctx: &egui::Context) {
         let has_capture = self.has_capture();
-        let mut chosen: Option<&'static prompts::Action> = None;
+        let mut chosen: Option<usize> = None;
         egui::TopBottomPanel::top("panel_actions")
             .show_separator_line(false)
             .frame(
@@ -1426,6 +1431,8 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = gap;
                     for (index, action) in prompts::ACTIONS.iter().enumerate() {
+                        let title = self.config.action_title(index).to_string();
+                        let prompt = self.config.action_prompt(index).to_string();
                         let enabled = has_capture && !self.busy;
                         let (rect, response) = ui.allocate_exact_size(
                             Vec2::new(width, 51.0),
@@ -1478,20 +1485,20 @@ impl App {
                         painter.text(
                             egui::pos2(rect.left() + 9.0, rect.bottom() - 8.0),
                             Align2::LEFT_BOTTOM,
-                            action.title,
+                            &title,
                             FontId::proportional(11.5),
                             if enabled { theme::TEXT } else { theme::DIM },
                         );
                         if enabled {
                             if response
                                 .on_hover_text(prompts::render_prompt(
-                                    action.prompt,
+                                    &prompt,
                                     &self.config.language,
                                     &self.config.level,
                                 ))
                                 .clicked()
                             {
-                                chosen = Some(action);
+                                chosen = Some(index);
                             }
                         } else {
                             response.on_disabled_hover_text(if self.busy {
@@ -1503,8 +1510,8 @@ impl App {
                     }
                 });
             });
-        if let Some(action) = chosen {
-            self.send_action(action);
+        if let Some(index) = chosen {
+            self.send_action(index);
         }
     }
 
@@ -1918,7 +1925,9 @@ impl App {
                             SettingsTab::General => {
                                 self.settings_general(ui, &mut draft, &mut change_shortcut);
                             }
-                            SettingsTab::Actions => self.settings_actions(ui),
+                            SettingsTab::Actions => {
+                                self.settings_actions(ui, &mut draft);
+                            }
                             SettingsTab::Providers => self.settings_providers(ui, &mut draft),
                             SettingsTab::Web => self.settings_web(ui),
                             SettingsTab::Data => self.settings_data(ui, &mut draft, &mut clear),
@@ -2000,7 +2009,16 @@ impl App {
             }
         }
         if reset_actions {
-            self.toast("Built-in actions are already at their defaults.", false);
+            for action in prompts::ACTIONS {
+                draft.actions.insert(
+                    action.id.to_string(),
+                    config::ActionConfig {
+                        title: action.title.into(),
+                        prompt: action.prompt.into(),
+                    },
+                );
+            }
+            self.toast("Actions reset to their shipped defaults.", false);
         }
         if save {
             self.save_config(draft);
@@ -2142,18 +2160,25 @@ impl App {
                 });
         });
 
-        let default_action = draft.default_action.clone();
+        let default_index = prompts::ACTIONS
+            .iter()
+            .position(|action| action.id == draft.default_action)
+            .unwrap_or(0);
+        let default_action = draft.action_title(default_index).to_string();
+        let action_titles: Vec<String> = (0..prompts::ACTIONS.len())
+            .map(|index| draft.action_title(index).to_string())
+            .collect();
         settings_row(ui, "Default action", |ui| {
             egui::ComboBox::from_id_salt("general-action")
                 .selected_text(&default_action)
                 .icon(combo_chevron)
                 .width(359.0)
                 .show_ui(ui, |ui| {
-                    for action in &prompts::ACTIONS {
+                    for (action, title) in prompts::ACTIONS.iter().zip(action_titles) {
                         ui.selectable_value(
                             &mut draft.default_action,
-                            action.title.to_string(),
-                            action.title,
+                            action.id.to_string(),
+                            title,
                         );
                     }
                 });
@@ -2230,18 +2255,28 @@ impl App {
             });
     }
 
-    fn settings_actions(&mut self, ui: &mut egui::Ui) {
+    fn settings_actions(&mut self, ui: &mut egui::Ui, draft: &mut Config) {
         for (index, action) in prompts::ACTIONS.iter().enumerate() {
+            let is_default = draft.default_action == action.id;
+            let entry = draft
+                .actions
+                .entry(action.id.to_string())
+                .or_insert_with(|| config::ActionConfig {
+                    title: action.title.into(),
+                    prompt: action.prompt.into(),
+                });
+            let mut reset_done = false;
             ui.label(
-                RichText::new(if index == 0 {
-                    format!(
-                        "ACTION {} · KEY {} · DEFAULT ON ENTER",
-                        index + 1,
-                        index + 1
-                    )
-                } else {
-                    format!("ACTION {} · KEY {}", index + 1, index + 1)
-                })
+                RichText::new(format!(
+                    "ACTION {} · KEY {}{}",
+                    index + 1,
+                    index + 1,
+                    if is_default {
+                        " · DEFAULT ON ENTER"
+                    } else {
+                        ""
+                    }
+                ))
                 .font(FontId::monospace(8.5))
                 .color(theme::DIM),
             );
@@ -2249,11 +2284,11 @@ impl App {
                 .fill(Color32::from_rgb(18, 22, 29))
                 .stroke(Stroke::new(1.0_f32, theme::BORDER))
                 .corner_radius(CornerRadius::same(8))
-                .inner_margin(egui::Margin::symmetric(10, 6))
+                .inner_margin(egui::Margin::symmetric(10, 5))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    ui.add_space(5.0);
+                    ui.add_space(3.0);
                     ui.horizontal(|ui| {
                         let (rect, _) = ui.allocate_exact_size(Vec2::splat(11.0), Sense::hover());
                         ui.painter().rect_filled(
@@ -2278,10 +2313,9 @@ impl App {
                             .corner_radius(CornerRadius::same(4))
                             .min_size(Vec2::new(78.0, 20.0));
                             if ui.add(reset).clicked() {
-                                self.toast(
-                                    format!("{} already uses the default prompt.", action.title),
-                                    false,
-                                );
+                                entry.title = action.title.into();
+                                entry.prompt = action.prompt.into();
+                                reset_done = true;
                             }
                         });
                     });
@@ -2290,12 +2324,20 @@ impl App {
                         .fill(theme::INK)
                         .stroke(Stroke::new(1.0_f32, theme::BORDER))
                         .corner_radius(CornerRadius::same(6))
-                        .inner_margin(egui::Margin::symmetric(9, 5))
+                        .inner_margin(egui::Margin::symmetric(9, 4))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            ui.label(RichText::new(action.title).size(11.5).strong());
+                            ui.add(
+                                TextEdit::singleline(&mut entry.title)
+                                    .frame(false)
+                                    .margin(egui::Margin::ZERO)
+                                    .desired_width(ui.available_width())
+                                    .char_limit(18)
+                                    .font(FontId::proportional(11.5))
+                                    .text_color(theme::TEXT),
+                            );
                         });
-                    ui.add_space(7.0);
+                    ui.add_space(5.0);
                     Frame::new()
                         .fill(theme::INK)
                         .stroke(Stroke::new(1.0_f32, theme::BORDER))
@@ -2303,34 +2345,43 @@ impl App {
                         .inner_margin(egui::Margin {
                             left: 9,
                             right: 9,
-                            top: 7,
-                            bottom: 7,
+                            top: 4,
+                            bottom: 4,
                         })
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            ui.spacing_mut().item_spacing.y = 5.0;
-                            for line in action.prompt.lines() {
-                                ui.label(
-                                    RichText::new(line)
-                                        .monospace()
-                                        .size(10.5)
-                                        .color(Color32::from_rgb(180, 188, 204)),
-                                );
-                            }
+                            let rows = entry.prompt.lines().count().clamp(1, 6);
+                            ui.add(
+                                TextEdit::multiline(&mut entry.prompt)
+                                    .frame(false)
+                                    .margin(egui::Margin::ZERO)
+                                    .desired_rows(rows)
+                                    .desired_width(ui.available_width())
+                                    .font(FontId::monospace(10.5))
+                                    .text_color(Color32::from_rgb(180, 188, 204)),
+                            );
                         });
-                    ui.add_space(3.0);
+                    ui.add_space(1.0);
                 });
-            ui.add_space(6.0);
+            if reset_done {
+                self.toast(
+                    format!("{} reset to its shipped default.", action.title),
+                    false,
+                );
+            }
+            ui.add_space(5.0);
         }
 
-        ui.label(
-            RichText::new(
-                "Variables available in prompts: {lang}, {level}, {text}, {OCR of the crop}, {sources}. Prompts ship with the binary; this build does not write overrides.",
+        ui.add(
+            egui::Label::new(
+                RichText::new(
+                    "Variables: {language}, {level}, {text}, {sources}. Edits are saved with Settings; Reset restores the shipped prompt.",
+                )
+                .size(9.5)
+                .color(theme::DIM),
             )
-            .size(9.5)
-            .color(theme::DIM),
+            .wrap(),
         );
-        ui.add_space(4.0);
     }
 
     fn settings_providers(&mut self, ui: &mut egui::Ui, draft: &mut Config) {
@@ -2960,15 +3011,16 @@ impl App {
         rect(70, 398, 120, 26, [52, 211, 153]);
         let asset = ImageAsset::from_rgba(width, height, &rgba, 1400).unwrap();
         let texture = self.make_texture(ctx, &asset, "demo");
+        let demo_title = self.config.action_title(0).to_string();
         self.messages.push(Message {
             role: Role::User,
             at: session::now_ms(),
             text: prompts::render_prompt(
-                prompts::ACTIONS[0].prompt,
+                self.config.action_prompt(0),
                 &self.config.language,
                 &self.config.level,
             ),
-            display: Some("Translate".into()),
+            display: Some(demo_title),
             images: vec![Attachment { asset, texture }],
         });
         self.messages.push(Message {

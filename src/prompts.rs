@@ -10,6 +10,7 @@ the source of truth, quote small pieces of it when it helps, and never invent te
 visible.";
 
 pub struct Action {
+    pub id: &'static str,
     pub title: &'static str,
     pub prompt: &'static str,
     pub color: (u8, u8, u8),
@@ -17,16 +18,19 @@ pub struct Action {
 
 pub const ACTIONS: [Action; 3] = [
     Action {
+        id: "translate",
         title: "Translate",
         prompt: "Translate the text in this screenshot into {language}.\nKeep layout semantics: preserve line breaks, tables and numbered lists.\nIf a term is ambiguous, prefer the domain-specific reading.",
         color: (76, 141, 255),
     },
     Action {
+        id: "explain",
         title: "Explain",
         prompt: "Explain what is shown here to a {level} reader.\nStart with one sentence of context, then unpack the key terms.\nCall out anything that looks wrong, risky or outdated.",
         color: (167, 139, 250),
     },
     Action {
+        id: "fix_grammar",
         title: "Fix grammar",
         prompt: "Transcribe the visible text, then return a corrected version in {language}.\nShow a compact before / after diff and one line per fix. Do not restate the whole text.",
         color: (52, 211, 153),
