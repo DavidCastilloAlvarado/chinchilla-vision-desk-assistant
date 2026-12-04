@@ -26,6 +26,9 @@ reqwest = { version = "0.12", default-features = false, features = [
   "blocking",
   "json",
   "rustls-tls",
+  # Also trust the OS certificate store, so corporate TLS-inspection roots
+  # installed in the macOS Keychain / Windows store / /etc/ssl work.
+  "rustls-tls-native-roots",
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

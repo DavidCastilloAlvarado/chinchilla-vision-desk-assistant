@@ -6,7 +6,7 @@
 
 use std::io::{BufRead, BufReader, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{mpsc, Arc, OnceLock};
 use std::time::Duration;
 
 use base64::Engine;
@@ -312,11 +312,8 @@ fn chat_once(
     messages: &[AgentMessage],
     tools: Option<&[SearchTool]>,
 ) -> Result<(String, Vec<ToolCall>, Usage), String> {
-    let client = reqwest::blocking::Client::builder()
-        .connect_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(240))
-        .build()
-        .map_err(|error| format!("Cannot start the HTTP client: {error}"))?;
+    static CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
+    let client = shared_client(&CLIENT, Duration::from_secs(20), Duration::from_secs(240))?;
     let copilot_token = if request.provider == "copilot" {
         Some(crate::copilot::access_token(&request.api_key)?)
     } else {
@@ -684,11 +681,8 @@ fn run(
         return Err("No API key is configured.".into());
     }
 
-    let client = reqwest::blocking::Client::builder()
-        .connect_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(600))
-        .build()
-        .map_err(|error| format!("Cannot start the HTTP client: {error}"))?;
+    static CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
+    let client = shared_client(&CLIENT, Duration::from_secs(20), Duration::from_secs(600))?;
 
     let copilot_token = if request.provider == "copilot" {
         Some(crate::copilot::access_token(&request.api_key)?)
@@ -1141,6 +1135,26 @@ fn friendly_network_error(error: &reqwest::Error) -> String {
         return format!("Cannot reach the provider: {error}");
     }
     format!("The request failed: {error}")
+}
+
+/// Build an HTTP client once per call site and reuse it: loading the OS
+/// certificate store is slow on macOS, too slow to repeat for every request.
+/// Idle connections are not kept, since proxies may drop them silently.
+pub(crate) fn shared_client(
+    cell: &'static OnceLock<reqwest::blocking::Client>,
+    connect_timeout: Duration,
+    timeout: Duration,
+) -> Result<reqwest::blocking::Client, String> {
+    if let Some(client) = cell.get() {
+        return Ok(client.clone());
+    }
+    let client = reqwest::blocking::Client::builder()
+        .connect_timeout(connect_timeout)
+        .timeout(timeout)
+        .pool_max_idle_per_host(0)
+        .build()
+        .map_err(|error| format!("Cannot start the HTTP client: {error}"))?;
+    Ok(cell.get_or_init(|| client).clone())
 }
 
 fn truncate(text: &str, limit: usize) -> String {

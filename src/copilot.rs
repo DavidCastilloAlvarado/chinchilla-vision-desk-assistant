@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+use crate::llm::shared_client;
+
 const CLIENT_ID: &str = "Iv1.b507a08c87ecfe98";
 const USER_AGENT: &str = "GitHubCopilotChat/0.35.0";
 const DEFAULT_API_BASE: &str = "https://api.githubcopilot.com";
@@ -402,11 +404,8 @@ fn exchange(github: &str) -> Result<CopilotToken, String> {
 }
 
 fn client() -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(45))
-        .build()
-        .map_err(|error| format!("Cannot start the HTTP client: {error}"))
+    static CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
+    shared_client(&CLIENT, Duration::from_secs(15), Duration::from_secs(45))
 }
 
 fn cache_key(token: &str) -> u64 {
