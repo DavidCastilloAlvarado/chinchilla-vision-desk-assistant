@@ -80,24 +80,30 @@ The package version must match the release tag (`v0.1.0` -> package version
 `chinchilla.version` field together; the `release` workflow runs
 `installer/scripts/check-version.js` and fails if they disagree.
 
-For the first publish, sign in to npm and publish from a checkout of the
-release tag:
+The `release` workflow publishes this package automatically after it creates
+the GitHub Release. It uses npm Trusted Publishing, so configure the publisher
+once:
+
+1. On npm, open the package settings and add a trusted publisher:
+   - Publisher: **GitHub Actions**
+   - Organization or user: `davidcastilloalvarado`
+   - Repository: `chinchilla-vision-desk-assistant`
+   - Workflow filename: `release.yml`
+   - Environment name: `production`
+2. In the GitHub repository, create an environment named `production` if it
+   does not exist.
+3. Run **Actions > release > Run workflow** with the release tag, for example
+   `v0.1.0`.
+
+The npm job tests the installer, checks that `Cargo.toml` and
+`installer/package.json` match the release, and publishes only if that exact
+version is not already on npm. The job uses Node 24 and npm's OIDC exchange; it
+does not need an `NPM_TOKEN` secret.
+
+If the npm package does not exist yet, publish it once by hand before
+configuring the trusted publisher:
 
 ```sh
 cd installer
 npm publish --access public
 ```
-
-After the package exists, the manual `publish-npm` workflow can publish later
-versions with npm Trusted Publishing:
-
-1. On npm, open the package settings and add a trusted publisher with
-   repository `DavidCastilloAlvarado/chinchilla-vision-desk-assistant`,
-   workflow `publish-npm.yml`, and environment `production`.
-2. In the GitHub repository, create an environment named `production` if it
-   does not exist.
-3. Run **Actions > publish-npm > Run workflow** with the release tag, for
-   example `v0.1.0`.
-
-The workflow uses Node 24 and npm's OIDC exchange; it does not need an
-`NPM_TOKEN` secret.

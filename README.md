@@ -19,9 +19,9 @@ compact floating panel.
 ## Quick start
 
 1. **Install the program.** Pick one:
-   - Use the npx installer, once the npm package is published:
-     `npx chinchilla-vision`. It downloads the matching prebuilt binary and
-     launches it. See [Run with npx](#run-with-npx).
+   - Use the npx installer (Node 18+): `npx chinchilla-vision`. It downloads
+     the matching prebuilt binary from its GitHub Release and launches it. See
+     [Run with npx](#run-with-npx).
    - [Install a prebuilt release](#install-a-prebuilt-release) if an archive
      exists for your OS and CPU. No Rust toolchain is needed.
    - [Build from source](#build-from-source) if there is no archive for your
@@ -123,12 +123,11 @@ desktop app. Node.js 18 or newer is required; the app itself is still the Rust
 binary.
 
 The npm package name is `chinchilla-vision` because the plain `chinchilla` name
-is already taken on npm. The package is published with the manual
-`.github/workflows/publish-npm.yml` workflow; until that workflow has run for a
-release, the `npx` command is not available from the public registry. The local
-package can still be packed and tested from a checkout.
+is already taken on npm. The `release` workflow publishes it automatically. The
+installer downloads the platform archive from the matching GitHub Release, so
+that release must exist before `npx` can install a binary.
 
-Once published:
+Once the matching GitHub Release exists:
 
 ```sh
 npx chinchilla-vision                  # install + launch
@@ -277,9 +276,11 @@ OS/CPU does not run on another:
 | Windows x64 | `chinchilla-windows-x86_64.zip` |
 
 If the Releases page does not have an archive yet, build from source with the
-steps above. A release is produced when a tag such as `v0.1.0` is pushed, or
-manually from **Actions > release > Run workflow** with `version: v0.1.0`.
-The workflow also attaches a `SHA256SUMS` file. To verify a download:
+steps above. A release is produced from **Actions > release > Run workflow**
+with `version: v0.1.0` (or
+`gh workflow run release.yml -f version=v0.1.0`). The workflow creates the tag
+and also publishes the npm installer for a new package version. It attaches a
+`SHA256SUMS` file; to verify a download:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing   # Linux

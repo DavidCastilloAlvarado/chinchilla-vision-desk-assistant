@@ -1,18 +1,23 @@
 name: release
 
+# Manual release, same flow as chinchilla-llm-router:
+#   Actions -> release -> Run workflow, or
+#   gh workflow run release.yml -f version=v0.1.1
+#
+# The workflow validates the version and package metadata, builds every target,
+# creates the GitHub Release and tag, then publishes the npm installer. The tag
+# is created by the workflow; do not push it by hand.
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0. Leave empty to build artifacts only."
-        required: false
+        description: 'Release version, for example v0.1.0'
+        required: true
         type: string
 
 permissions:
   contents: write
+  id-token: write # OIDC for npm Trusted Publishing
 
 jobs:
   build:
@@ -37,12 +42,11 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       ARTIFACT: ${{ matrix.artifact }}
-      RELEASE_VERSION: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.version }}
+      RELEASE_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validate release version
-        if: ${{ env.RELEASE_VERSION != '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -50,9 +54,8 @@ jobs:
             echo "::error::version must look like vX.Y.Z, got: $RELEASE_VERSION"
             exit 1
           fi
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && \
-             git ls-remote --tags origin "refs/tags/${RELEASE_VERSION}" | grep -q .; then
-            echo "::error::tag ${RELEASE_VERSION} already exists"
+          if git ls-remote --tags origin "refs/tags/${RELEASE_VERSION}" | grep -q .; then
+            echo "::error::tag ${RELEASE_VERSION} already exists; delete it or pick a new version"
             exit 1
           fi
           BIN_VERSION="${RELEASE_VERSION#v}" node installer/scripts/check-version.js
@@ -114,11 +117,10 @@ jobs:
 
   publish:
     name: Publish GitHub release
-    if: ${{ github.event_name == 'push' || github.event.inputs.version != '' }}
     needs: build
     runs-on: ubuntu-latest
     env:
-      RELEASE_VERSION: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.version }}
+      RELEASE_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -144,3 +146,50 @@ jobs:
           name: Chinchilla ${{ env.RELEASE_VERSION }}
           files: dist/*
           generate_release_notes: true
+
+  publish-npm:
+    name: Publish npm installer
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 24 ships npm 11, which performs the OIDC token exchange used by
+      # npm Trusted Publishing. npm 10 (Node 22) fails with ENEEDAUTH.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Test installer
+        run: npm test --prefix installer
+
+      - name: Validate package version
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          BIN_VERSION="${RELEASE_VERSION#v}" node installer/scripts/check-version.js
+
+      - name: Check whether this version is already on npm
+        id: npm-version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./installer/package.json').version")"
+          if npm view "chinchilla-vision@${VERSION}" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::chinchilla-vision@${VERSION} is already published; skipping npm publish"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish npm package
+        if: steps.npm-version.outputs.published != 'true'
+        working-directory: installer
+        run: npm publish --access public --provenance --loglevel verbose
