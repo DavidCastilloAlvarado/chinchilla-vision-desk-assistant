@@ -75,8 +75,8 @@ taken on npm. The main repository and binary are still named `chinchilla`.
 
 ## Publishing
 
-The package version must match the release tag (`v0.1.0` -> package version
-`0.1.0`). Bump `Cargo.toml`, `installer/package.json`, and its
+The package version must match the release tag (`v0.1.1` -> package version
+`0.1.1`). Bump `Cargo.toml`, `installer/package.json`, and its
 `chinchilla.version` field together; the `release` workflow runs
 `installer/scripts/check-version.js` and fails if they disagree.
 
@@ -93,7 +93,7 @@ once:
 2. In the GitHub repository, create an environment named `production` if it
    does not exist.
 3. Run **Actions > release > Run workflow** with the release tag, for example
-   `v0.1.0`.
+   `v0.1.1`.
 
 The npm job tests the installer, checks that `Cargo.toml` and
 `installer/package.json` match the release, and publishes only if that exact

@@ -103,7 +103,10 @@ impl SearchClient {
             json!({
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": {"name": "chinchilla", "version": "0.1.0"},
+                "clientInfo": {
+                    "name": "chinchilla",
+                    "version": env!("CARGO_PKG_VERSION"),
+                },
             }),
         )?;
         client.notify("notifications/initialized", json!({}))?;
